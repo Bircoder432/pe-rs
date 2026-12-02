@@ -31,10 +31,10 @@ struct Stamp {
 
 pub fn current() -> Arc<Config> {
     let stamp = stamp();
-    if let Ok(state) = CONFIG.read() {
-        if stamp == Some(state.stamp) {
-            return state.config.clone();
-        }
+    if let Ok(state) = CONFIG.read()
+        && stamp == Some(state.stamp)
+    {
+        return state.config.clone();
     }
 
     match read() {

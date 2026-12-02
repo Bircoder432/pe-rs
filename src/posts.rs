@@ -67,10 +67,10 @@ fn dir_stamp() -> Option<Stamp> {
 
 pub fn list(_config: &Config) -> Arc<Vec<PostMeta>> {
     let stamp = dir_stamp();
-    if let Ok(state) = POSTS.read() {
-        if stamp == state.stamp {
-            return state.list.clone();
-        }
+    if let Ok(state) = POSTS.read()
+        && stamp == state.stamp
+    {
+        return state.list.clone();
     }
 
     let list = Arc::new(read_all());
@@ -98,7 +98,7 @@ pub fn load(config: &Config, slug: &str) -> Option<Post> {
 fn read_all() -> Vec<PostMeta> {
     let config = crate::config::current();
     let mut posts: Vec<PostMeta> = paths().filter_map(|p| read_meta(&p, &config)).collect();
-    posts.sort_by(|a, b| b.created_at.cmp(&a.created_at));
+    posts.sort_by_key(|a| std::cmp::Reverse(a.created_at));
     posts
 }
 
