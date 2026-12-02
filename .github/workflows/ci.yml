@@ -42,7 +42,7 @@ jobs:
         run: cargo build --locked --release
 
   docker:
-    name: Docker build
+    name: Docker build & test
     runs-on: ubuntu-latest
     needs: check
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
@@ -64,7 +64,66 @@ jobs:
 
       - name: Smoke test
         run: |
-          docker run -d --name pe-rs-test -p 6769:6769 pe-rs:ci
+          cat > config.toml << 'EOF'
+          [site]
+          brand = "TEST"
+          footer = "TEST"
+          theme_toggle = "Toggle"
+          base_url = "http://localhost"
+
+          [pages.index]
+          nav = "Home"
+          heading = "Test"
+          subtitle = "Test"
+          next = "Test"
+
+          [pages.blog]
+          nav = "Blog"
+          heading = "Blog"
+          subtitle = "Test"
+          empty = "No posts"
+          back = "Back"
+          created = "Created"
+          modified = "Modified"
+          preview_length = 160
+          months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"]
+
+          [pages.projects]
+          nav = "Projects"
+          heading = "Projects"
+          subtitle = "Test"
+          empty = "No projects"
+
+          [pages.not_found]
+          title = "Not Found"
+          code = "404"
+          heading = "Not Found"
+          subtitle = "Not Found"
+          request = "Request"
+          method = "Method"
+          status = "Status"
+          status_value = "404"
+          routes = "Routes"
+          recent = "Recent"
+          home = "Home"
+          blog = "Blog"
+
+          [post]
+          spoiler = "Spoiler"
+          warning = "Warning"
+          danger = "Danger"
+          code_plain = "text"
+
+          [contacts]
+          heading = "Contacts"
+
+          [links]
+          heading = "Links"
+          EOF
+
+          docker run -d --name pe-rs-test -p 6769:6769 -v ${{ github.workspace }}/config.toml:/app/config.toml:ro pe-rs:ci
           sleep 3
+          docker logs pe-rs-test
           curl -fsS http://127.0.0.1:6769/ > /dev/null
           docker stop pe-rs-test
+          docker rm pe-rs-test
