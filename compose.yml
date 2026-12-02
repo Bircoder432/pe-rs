@@ -1,0 +1,21 @@
+services:
+  blog:
+    build: .
+    image: pe-rs:latest
+    container_name: pe-rs
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      - LISTEN_ADDR=0.0.0.0
+    ports:
+      - "${LISTEN_PORT:-6769}:6769"
+    volumes:
+      - ./config.toml:/app/config.toml:ro,z
+      - ./posts:/app/posts:z
+      - ./static:/app/static:z
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:6769/ || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s

@@ -1,0 +1,138 @@
+# Hello, Djot!
+
+This is a test post to verify the rendering engine: inline formatting, code blocks with syntax highlighting, lists, tables, footnotes, and custom containers like `spoiler`, `warning`, and `danger`.
+
+## Inline Formatting
+
+_italic_, *bold*, {=highlight=}, {+insertion+}, {-deletion-}, `verbatim`, H~2~O, x^2^, a footnote[^one], and another one[^two].
+
+Links: [djot](https://djot.net), auto-link <https://example.com>, email <me@example.com>.
+
+Escaping: \*asterisks\* and \`backticks\` remain as plain text.
+
+Hard line break via backslash\
+second line of the same paragraph.
+
+Typography: "double quotes", 'single quotes', ellipsis..., en--dash, and em---dash.
+
+Math: inline $`a^2 + b^2 = c^2`, and display math below.
+
+$$`\int_0^1 x\,dx = \frac{1}{2}`
+
+## Code Blocks
+
+```rust
+use std::collections::VecDeque;
+
+fn main() {
+    let mut queue: VecDeque<&str> = ["hello", "djot"].into();
+    while let Some(slug) = queue.pop_front() {
+        println!("/blog/{slug}");
+    }
+}
+```
+
+```css
+.code pre {
+    overflow-x: auto;
+    scrollbar-width: thin;
+}
+```
+
+Block without a language — the label should default to `text`:
+
+```
+plain text
+second line
+```
+
+Unknown language — falls back to plain text without panicking:
+
+```unknownlang
+some random text
+```
+
+## Lists
+
+- first item
+- second item
+  - nested level
+  - another nested item
+- third item
+
+1. numbered
+2. list
+3. items
+
+- [x] completed task
+- [ ] pending task
+
+## Blockquotes
+
+> A single-line blockquote.
+> Second line of the same quote.
+>
+> Second paragraph inside the quote.
+
+----
+
+## Tables
+
+| Unit | Syntax | Status |
+|:-----|:-------:|-------:|
+| Code | fence | done |
+| Spoiler | `::: spoiler` | done |
+| Table | pipe | done |
+^ Table caption
+
+## Definition Lists
+
+: jotdown
+
+  A Djot parser that emits a stream of events.
+
+: syntect
+
+  Server-side syntax highlighting based on Sublime Text grammars.
+
+## Custom Containers
+
+::: warning
+Checking warning: creation date is fetched from `metadata().created()`. If unavailable, it falls back to the modification date.
+:::
+
+::: danger
+Checking danger: the post slug is validated against the list of actual files. User input is never directly interpolated into file paths.
+:::
+
+::: spoiler
+Checking spoiler: content is collapsed by default.
+
+- list inside a spoiler
+- second item
+
+```toml
+[dependencies]
+jotdown = "0.10."
+```
+:::
+
+Nesting: a container inside another container.
+
+::: warning
+Outer warning.
+
+::: spoiler
+Inner spoiler with code.
+
+```rust
+let depth = 1;
+```
+:::
+
+Trailing text of the outer warning after the nested block.
+:::
+
+[^one]: First footnote.
+[^two]: Second footnote — verifying numbering and backlinks.
+```

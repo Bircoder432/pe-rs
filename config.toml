@@ -1,0 +1,103 @@
+[site]
+brand = "EXAMPLE.COM"
+footer = "EXAMPLE.COM © 2026"
+theme_toggle = "Toggle theme"
+base_url = "https://example.com"
+
+[pages.index]
+nav = "Home"
+heading = "Hi, I'm Your Name"
+subtitle = "A short line about who you are and what you do."
+next = "Where to go next?"
+
+[pages.blog]
+nav = "Blog"
+heading = "Blog"
+subtitle = "Notes on things I build and figure out along the way."
+empty = "No posts yet."
+back = "← All posts"
+created = "Created"
+modified = "Modified"
+preview_length = 160
+months = [
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+]
+
+[pages.projects]
+nav = "Projects"
+heading = "Projects"
+subtitle = "What I spend my free time on."
+empty = "No projects yet."
+
+[pages.not_found]
+title = "Not Found"
+code = "404"
+heading = "Page Not Found"
+subtitle = "The router couldn't find a handler for this address. The link might be outdated, moved, or contain a typo."
+request = "Request"
+method = "Method"
+status = "Status"
+status_value = "404 Not Found"
+routes = "Available Routes"
+recent = "Recent Posts"
+home = "Go Home"
+blog = "All Posts"
+
+[post]
+spoiler = "Spoiler"
+warning = "Warning"
+danger = "Danger"
+code_plain = "text"
+
+[contacts]
+heading = "Contacts"
+text = "The fastest way to reach me is Telegram. I check email every few days."
+
+[[contacts.items]]
+label = "Email"
+value = "you@example.com"
+url = "mailto:you@example.com"
+
+[[contacts.items]]
+label = "Telegram"
+value = "@yourhandle"
+url = "https://t.me/yourhandle"
+
+[links]
+heading = "Useful Links"
+text = "Tools I use and things I read."
+
+[[links.items]]
+label = "GitHub"
+url = "https://github.com/yourhandle"
+
+[[links.items]]
+label = "Djot"
+url = "https://djot.net"
+
+[[links.items]]
+label = "Rust"
+url = "https://www.rust-lang.org"
+
+[[projects]]
+name = "pe-rs"
+description = "This very site: axum, maud, djot posts, and server-side rendering without a single client-side framework."
+url = "/blog"
+link = "Open blog →"
+
+[[projects]]
+name = "your-project"
+description = "A short description of what this project does and why it exists."
+url = "https://github.com/yourhandle/your-project"
+link = "GitHub →"

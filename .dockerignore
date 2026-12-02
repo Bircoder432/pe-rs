@@ -1,0 +1,7 @@
+target
+.git
+.env
+posts
+static
+config.toml
+*.md

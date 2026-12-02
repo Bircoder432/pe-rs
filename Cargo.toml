@@ -1,0 +1,18 @@
+[package]
+name = "pe-rs"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+axum = "0.8.9"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+dotenvy = "0.15.7"
+jotdown = "0.10.0"
+maud = { version = "0.27.0", features = ["axum"] }
+serde = { version = "1.0.229", features = ["derive"] }
+syntect = "5.3.0"
+tokio = { version = "1.54.1", features = ["full"] }
+toml = "1.2.3"
+tower-http = { version = "0.7.1", features = ["fs","trace"] }
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
