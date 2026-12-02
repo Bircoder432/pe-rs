@@ -88,6 +88,7 @@ fn layout(
                 script { (PreEscaped(r#"(function(){var t;try{t=localStorage.getItem("theme")}catch(e){}if(t!=="light"&&t!=="dark"){t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}document.documentElement.setAttribute("data-theme",t)})()"#)) }
                 link rel="preconnect" href="https://fonts.googleapis.com";
                 link rel="preconnect" href="https://fonts.gstatic.com" crossorigin;
+                link rel="icon" type="image/svg+xml" href="/static/icon.svg";
                 link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet";
                 link href=(format!("/static/style.css?v={}", asset_version("static/style.css"))) rel="stylesheet";
             }
