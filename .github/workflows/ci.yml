@@ -84,6 +84,9 @@ jobs:
 
       - name: Smoke test
         run: |
+          # Приводим имя репозитория к нижнему регистру для Docker
+          REPO_LC=$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
+
           cat > config.toml << 'EOF'
           [site]
           brand = "TEST"
@@ -141,7 +144,7 @@ jobs:
           heading = "Links"
           EOF
 
-          docker run -d --name pe-rs-test -p 6769:6769 -v ${{ github.workspace }}/config.toml:/app/config.toml:ro ghcr.io/${{ github.repository }}:latest
+          docker run -d --name pe-rs-test -p 6769:6769 -v ${{ github.workspace }}/config.toml:/app/config.toml:ro ghcr.io/$REPO_LC:latest
           sleep 3
           docker logs pe-rs-test
           curl -fsS http://127.0.0.1:6769/ > /dev/null
