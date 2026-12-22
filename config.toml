@@ -4,8 +4,6 @@ footer = "EXAMPLE.COM © 2026"
 wallpaper_picker = "Theme from wallpaper"
 base_url = "https://example.com"
 
-# Палитра сайта выводится из выбранных обоев (wallpapers/) — light/dark темы нет.
-# scheme — variant matugen: content | tonal-spot | vibrant | expressive | neutral | fidelity | monochrome
 [theme]
 scheme = "content"
 dark = true
