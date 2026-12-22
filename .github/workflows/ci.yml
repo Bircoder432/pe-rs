@@ -91,7 +91,7 @@ jobs:
           [site]
           brand = "TEST"
           footer = "TEST"
-          theme_toggle = "Toggle"
+          wallpaper_picker = "Theme"
           base_url = "http://localhost"
 
           [pages.index]
