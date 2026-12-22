@@ -8,9 +8,9 @@ A minimalistic, fast, and server-side rendered personal site/blog built with Rus
 - **Server-Side Rendering**: HTML is generated on the server using [Maud](https://maud.lambda.xyz/), resulting in zero JavaScript framework overhead.
 - **Djot Support**: Posts are written in [Djot](https://djot.net/), a modern, lightweight markup language, parsed efficiently via [jotdown](https://crates.io/crates/jotdown).
 - **Syntax Highlighting**: Code blocks are highlighted on the server using [Syntect](https://crates.io/crates/syntect).
-- **Hot Reloading**: Changes to `config.toml`, `posts/`, and `static/` are detected and applied automatically without restarting the server.
+- **Hot Reloading**: Changes to `config.toml`, `posts/`, `static/`, and `wallpapers/` are detected and applied automatically without restarting the server.
 - **Open Graph & Twitter Cards**: Automatic generation of social media preview metadata for every post.
-- **Theming**: Built-in light/dark mode toggle with system preference detection.
+- **Wallpaper Theming**: The color palette is derived from a wallpaper (Material You / matugen-style, computed server-side with [material-color-utilities-rust](https://crates.io/crates/material-color-utilities-rust)). Visitors pick a wallpaper in the header — no light/dark toggle, the wallpaper *is* the theme.
 - **Docker Ready**: Multi-stage Dockerfile and `docker-compose.yml` for easy deployment.
 
 ## Quick Start
@@ -48,21 +48,36 @@ A minimalistic, fast, and server-side rendered personal site/blog built with Rus
 ```text
 .
 ├── Cargo.toml          # Rust dependencies and project metadata
-├── config.toml         # Site configuration (texts, links, projects)
+├── config.toml         # Site configuration (texts, links, projects, theme)
 ├── docker-compose.yml  # Docker Compose configuration
 ├── Dockerfile          # Multi-stage Docker build file
 ├── posts/              # Djot markdown files for blog posts
+├── wallpapers/         # Images the visitor can pick as the color theme
 ├── src/
 │   ├── config.rs       # Configuration parsing and hot-reloading logic
 │   ├── main.rs         # Axum router and request handlers
+│   ├── palette.rs      # Wallpaper → source color → CSS variables (server-side matugen)
 │   └── posts.rs        # Djot parsing, syntax highlighting, and post caching
 └── static/
     └── style.css       # Minimalist CSS styles
 ```
 
+## Wallpaper Theming
+
+1. Drop images (png / jpg / jpeg / webp) into `wallpapers/`. The directory is
+   hot-reloaded: each image is thumbnailed, quantized, and scored to get a
+   source color, which is expanded into a Material 3 scheme (`content` variant
+   by default — see `[theme]` in `config.toml`).
+2. The header has a wallpaper picker (no JavaScript). Choosing one sets a
+   `wall` cookie via `?wall=…` and every page renders with that palette.
+3. There is no light/dark switch: the site always uses the fixed mode from
+   `[theme] dark = true|false` with colors derived entirely from the wallpaper.
+   When `wallpapers/` is missing or empty, the site falls back to the old
+   teal accent.
+
 ## Configuration
 
-Edit `config.toml` to customize your site's content, navigation, contacts, and projects. The file is hot-reloaded, so changes take effect immediately.
+Edit `config.toml` to customize your site's content, navigation, contacts, projects, and the theme (`[theme]`): the matugen scheme variant, dark/light base, and the default wallpaper. The file is hot-reloaded, so changes take effect immediately.
 
 ## License
 

@@ -74,6 +74,8 @@ fn read() -> Result<(Config, Stamp), String> {
 #[derive(Deserialize)]
 pub struct Config {
     pub site: Site,
+    #[serde(default)]
+    pub theme: Theme,
     pub pages: Pages,
     pub post: PostTexts,
     pub contacts: Contacts,
@@ -86,8 +88,36 @@ pub struct Config {
 pub struct Site {
     pub brand: String,
     pub footer: String,
-    pub theme_toggle: String,
+    pub wallpaper_picker: String,
     pub base_url: String,
+}
+
+#[derive(Deserialize)]
+pub struct Theme {
+    #[serde(default = "default_scheme")]
+    pub scheme: String,
+    #[serde(default = "default_true")]
+    pub dark: bool,
+    #[serde(default)]
+    pub default_wallpaper: Option<String>,
+}
+
+impl Default for Theme {
+    fn default() -> Self {
+        Self {
+            scheme: "content".into(),
+            dark: true,
+            default_wallpaper: None,
+        }
+    }
+}
+
+fn default_scheme() -> String {
+    "content".into()
+}
+
+fn default_true() -> bool {
+    true
 }
 
 #[derive(Deserialize)]

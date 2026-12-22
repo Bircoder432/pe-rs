@@ -1,9 +1,21 @@
 mod config;
+mod palette;
 mod posts;
 
-use std::{env, fs, net::SocketAddr, time::UNIX_EPOCH};
+use std::{convert::Infallible, env, fs, net::SocketAddr, sync::Arc, time::UNIX_EPOCH};
 
-use axum::{Router, extract::Path, http::StatusCode, http::Uri, routing::get};
+use axum::{
+    Router,
+    extract::{FromRequestParts, Path, Request},
+    http::{
+        HeaderValue, StatusCode, Uri,
+        header::{COOKIE, SET_COOKIE},
+        request::Parts,
+    },
+    middleware::{self, Next},
+    response::{IntoResponse, Redirect, Response},
+    routing::get,
+};
 use config::Config;
 use maud::{DOCTYPE, Markup, PreEscaped, html};
 use posts::{Post, PostMeta};
@@ -13,13 +25,56 @@ use tracing::info;
 const BOOKLET: &str =
     "https://cdn.jsdelivr.net/npm/remixicon@4.9.1/icons/Document/booklet-fill.svg";
 const SUITCASE: &str = "https://cdn.jsdelivr.net/npm/remixicon@4.9.1/icons/Map/suitcase-fill.svg";
-const MOON: &str = "https://cdn.jsdelivr.net/npm/remixicon@4.9.1/icons/Weather/moon-fill.svg";
-const SUN: &str = "https://cdn.jsdelivr.net/npm/remixicon@4.9.1/icons/Weather/sun-fill.svg";
+const PICKER_ICON: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>"#;
+
+const WALL_COOKIE: &str = "wall";
 
 struct OpenGraph {
     title: String,
     description: String,
     url: String,
+}
+
+struct Theming {
+    config: Arc<Config>,
+    list: Arc<Vec<palette::Wallpaper>>,
+    selected: palette::Wallpaper,
+}
+
+impl<S: Send + Sync> FromRequestParts<S> for Theming {
+    type Rejection = Infallible;
+
+    async fn from_request_parts(parts: &mut Parts, _state: &S) -> Result<Self, Self::Rejection> {
+        let config = config::current();
+        let list = palette::current();
+        let cookie = parts
+            .headers
+            .get(COOKIE)
+            .and_then(|v| v.to_str().ok())
+            .and_then(|cookies| cookie_value(cookies, WALL_COOKIE));
+        let selected = palette::pick(list.as_ref(), cookie.as_deref(), &config.theme);
+        Ok(Self {
+            config,
+            list,
+            selected,
+        })
+    }
+}
+
+async fn wall_cookie_mw(req: Request, next: Next) -> Response {
+    if let Some(file) = query_param(req.uri().query(), WALL_COOKIE)
+        && !file.is_empty()
+        && palette::current().iter().any(|w| w.file == file)
+    {
+        let mut res = Redirect::to(req.uri().path()).into_response();
+        if let Ok(value) = HeaderValue::from_str(&format!(
+            "{WALL_COOKIE}={file}; Path=/; Max-Age=31536000; SameSite=Lax"
+        )) {
+            res.headers_mut().append(SET_COOKIE, value);
+        }
+        return res;
+    }
+    next.run(req).await
 }
 
 #[tokio::main]
@@ -41,7 +96,9 @@ async fn main() {
         .route("/blog/{slug}", get(post))
         .route("/projects", get(projects))
         .nest_service("/static", ServeDir::new("static"))
+        .nest_service("/wallpapers", ServeDir::new("wallpapers"))
         .fallback(not_found)
+        .layer(middleware::from_fn(wall_cookie_mw))
         .layer(TraceLayer::new_for_http());
 
     let listener = tokio::net::TcpListener::bind(addr).await.unwrap();
@@ -60,19 +117,21 @@ fn parse_listen_addr() -> SocketAddr {
 }
 
 fn layout(
-    config: &Config,
+    theming: &Theming,
     content: Markup,
     title: &str,
     current: &str,
+    path: &str,
     og: Option<&OpenGraph>,
 ) -> Markup {
+    let config = &theming.config;
     html! {
         (DOCTYPE)
         html {
             head {
                 meta charset="utf-8";
                 meta name="viewport" content="width=device-width, initial-scale=1";
-                meta name="theme-color" content="#006D5B";
+                meta name="theme-color" content=(theming.selected.accent);
                 title { (title) " | " (config.site.brand) }
 
                 @if let Some(og) = og {
@@ -85,20 +144,19 @@ fn layout(
                     meta name="twitter:description" content=(og.description);
                 }
 
-                script { (PreEscaped(r#"(function(){var t;try{t=localStorage.getItem("theme")}catch(e){}if(t!=="light"&&t!=="dark"){t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}document.documentElement.setAttribute("data-theme",t)})()"#)) }
                 link rel="preconnect" href="https://fonts.googleapis.com";
                 link rel="preconnect" href="https://fonts.gstatic.com" crossorigin;
                 link rel="icon" type="image/svg+xml" href="/static/icon.svg";
                 link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet";
                 link href=(format!("/static/style.css?v={}", asset_version("static/style.css"))) rel="stylesheet";
+                style { (PreEscaped(&theming.selected.css)) }
             }
             body {
-                (header(config, current))
+                (header(theming, current, path))
                 main {
                     (content)
                 }
                 (footer(config))
-                script { (PreEscaped(r#"(function(){var b=document.getElementById("theme-toggle"),m=matchMedia("(prefers-color-scheme: dark)");function g(){try{return localStorage.getItem("theme")}catch(e){return null}}function s(t){document.documentElement.setAttribute("data-theme",t);b.setAttribute("aria-pressed",t==="dark")}b.hidden=false;s(document.documentElement.getAttribute("data-theme"));b.addEventListener("click",function(){var t=document.documentElement.getAttribute("data-theme")==="dark"?"light":"dark";s(t);try{localStorage.setItem("theme",t)}catch(e){}});m.addEventListener("change",function(e){var t=g();if(t!=="light"&&t!=="dark"){s(e.matches?"dark":"light")}})})()"#)) }
             }
         }
     }
@@ -113,8 +171,8 @@ fn asset_version(path: &str) -> u64 {
         .unwrap_or(0)
 }
 
-async fn index() -> Markup {
-    let config = config::current();
+async fn index(theming: Theming) -> Markup {
+    let config = &theming.config;
     let page = &config.pages.index;
     let contacts = &config.contacts;
     let links = &config.links;
@@ -122,7 +180,7 @@ async fn index() -> Markup {
     let has_links = !links.text.is_empty() || !links.items.is_empty();
 
     layout(
-        &config,
+        &theming,
         html! {
             h1 { (page.heading) }
             h3 { (page.subtitle) }
@@ -173,46 +231,55 @@ async fn index() -> Markup {
         },
         &page.nav,
         "/",
+        "/",
         None,
     )
 }
 
-async fn blog() -> Markup {
-    let config = config::current();
-    let list = posts::list(&config);
+async fn blog(theming: Theming) -> Markup {
+    let config = &theming.config;
+    let list = posts::list(config);
     layout(
-        &config,
-        blog_page(&config, &list),
+        &theming,
+        blog_page(config, &list),
         &config.pages.blog.heading,
+        "/blog",
         "/blog",
         None,
     )
 }
 
-async fn post(Path(slug): Path<String>) -> Result<Markup, (StatusCode, Markup)> {
-    let config = config::current();
-    match posts::load(&config, &slug) {
+async fn post(theming: Theming, Path(slug): Path<String>) -> Result<Markup, (StatusCode, Markup)> {
+    let config = &theming.config;
+    match posts::load(config, &slug) {
         Some(post) => {
-            let (content, og) = post_page(&config, &post);
-            Ok(layout(&config, content, &post.title, "/blog", Some(&og)))
+            let (content, og) = post_page(config, &post);
+            Ok(layout(
+                &theming,
+                content,
+                &post.title,
+                "/blog",
+                &format!("/blog/{slug}"),
+                Some(&og),
+            ))
         }
-        None => Err(not_found_response(&config, &format!("/blog/{slug}"))),
+        None => Err(not_found_response(&theming, &format!("/blog/{slug}"))),
     }
 }
 
-async fn not_found(uri: Uri) -> (StatusCode, Markup) {
-    let config = config::current();
-    not_found_response(&config, uri.path())
+async fn not_found(theming: Theming, uri: Uri) -> (StatusCode, Markup) {
+    not_found_response(&theming, uri.path())
 }
 
-fn not_found_response(config: &Config, path: &str) -> (StatusCode, Markup) {
+fn not_found_response(theming: &Theming, path: &str) -> (StatusCode, Markup) {
     (
         StatusCode::NOT_FOUND,
         layout(
-            config,
-            not_found_page(config, path),
-            &config.pages.not_found.title,
+            theming,
+            not_found_page(&theming.config, path),
+            &theming.config.pages.not_found.title,
             "",
+            path,
             None,
         ),
     )
@@ -349,11 +416,11 @@ fn post_page(config: &Config, post: &Post) -> (Markup, OpenGraph) {
     (content, og)
 }
 
-async fn projects() -> Markup {
-    let config = config::current();
+async fn projects(theming: Theming) -> Markup {
+    let config = &theming.config;
     let page = &config.pages.projects;
     layout(
-        &config,
+        &theming,
         html! {
             h1 { (page.heading) }
             h3 { (page.subtitle) }
@@ -378,6 +445,7 @@ async fn projects() -> Markup {
         },
         &page.heading,
         "/projects",
+        "/projects",
         None,
     )
 }
@@ -392,16 +460,17 @@ fn ext_link(url: &str, text: &str) -> Markup {
     }
 }
 
-fn page_card(name: &str, page: &str, img: &str) -> Markup {
+fn page_card(name: &str, page: &str, icon: &str) -> Markup {
     html! {
         a.page_card href=(page) {
-            img src=(img) alt="";
+            span.page-icon style=(format!("--icon:url('{icon}')")) {}
             h2 { (name) }
         }
     }
 }
 
-fn header(config: &Config, current: &str) -> Markup {
+fn header(theming: &Theming, current: &str, path: &str) -> Markup {
+    let config = &theming.config;
     let pages = &config.pages;
     let nav = [
         (pages.index.nav.as_str(), "/"),
@@ -412,12 +481,42 @@ fn header(config: &Config, current: &str) -> Markup {
         header {
             a href="/" { (config.site.brand) }
             nav {
-                @for (label, path) in nav {
-                    a class=(if current == path { "selected" } else { "" }) href=(path) { (label) }
+                @for (label, href) in nav {
+                    a class=(if current == href { "selected" } else { "" }) href=(href) { (label) }
                 }
-                button.theme-toggle id="theme-toggle" type="button" hidden aria-label=(config.site.theme_toggle) {
-                    img.moon src=(MOON) alt="";
-                    img.sun src=(SUN) alt="";
+                (wallpaper_picker(theming, path))
+            }
+        }
+    }
+}
+
+fn wallpaper_picker(theming: &Theming, path: &str) -> Markup {
+    let config = &theming.config;
+    if theming.list.is_empty() {
+        return html! {};
+    }
+    let picker_path = if path.starts_with('/') {
+        path.to_string()
+    } else {
+        "/".to_string()
+    };
+    html! {
+        details.wall-picker {
+            summary title=(config.site.wallpaper_picker) aria-label=(config.site.wallpaper_picker) {
+                (PreEscaped(PICKER_ICON))
+            }
+            div.wall-menu {
+                p.wall-title { (config.site.wallpaper_picker) }
+                div.wall-grid {
+                    @for w in theming.list.iter() {
+                        a class=(if w.file == theming.selected.file { "wall-item selected" } else { "wall-item" })
+                            href=(format!("{}?wall={}", picker_path, urlencode(&w.file)))
+                            title=(w.file)
+                        {
+                            img src=(w.url) alt="" loading="lazy";
+                            span.wall-name { (w.name) }
+                        }
+                    }
                 }
             }
         }
@@ -428,4 +527,59 @@ fn footer(config: &Config) -> Markup {
     html! {
         footer { p { (config.site.footer) } }
     }
+}
+
+fn cookie_value(cookies: &str, name: &str) -> Option<String> {
+    cookies.split(';').find_map(|pair| {
+        let (key, value) = pair.trim().split_once('=')?;
+        (key == name).then(|| value.to_string())
+    })
+}
+
+fn query_param(query: Option<&str>, name: &str) -> Option<String> {
+    for pair in query?.split('&') {
+        if let Some((key, value)) = pair.split_once('=')
+            && key == name
+        {
+            return Some(percent_decode(value));
+        }
+    }
+    None
+}
+
+fn percent_decode(value: &str) -> String {
+    let bytes = value.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'+' => {
+                out.push(b' ');
+                i += 1;
+            }
+            b'%' if i + 2 < bytes.len() => {
+                let hex = |digit: u8| (digit as char).to_digit(16).unwrap_or(0) as u8;
+                out.push((hex(bytes[i + 1]) << 4) | hex(bytes[i + 2]));
+                i += 3;
+            }
+            byte => {
+                out.push(byte);
+                i += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+fn urlencode(value: &str) -> String {
+    let mut out = String::with_capacity(value.len());
+    for byte in value.bytes() {
+        match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'.' | b'-' | b'_' | b'~' => {
+                out.push(byte as char)
+            }
+            _ => out.push_str(&format!("%{byte:02X}")),
+        }
+    }
+    out
 }

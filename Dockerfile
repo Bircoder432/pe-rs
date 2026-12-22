@@ -23,7 +23,7 @@ WORKDIR /app
 
 COPY --from=builder /build/target/release/pe-rs /usr/local/bin/pe-rs
 
-RUN mkdir -p /app/posts /app/static /app/data && chown -R app:app /app
+RUN mkdir -p /app/posts /app/static /app/wallpapers /app/data && chown -R app:app /app
 
 USER app
 
